@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SplitSnap</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;600;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: quick, friendly, utility — a tool you use at the table
+   IDEA: a thermal paper receipt you tear and pass around
+   PICTURE: the receipt itself is the working UI; zigzag edges, perforation
+   COLOUR and TYPE: highlighter yellow ground, white paper, black ink, magenta accent; Archivo + JetBrains Mono for prices
+   LAYOUT: receipt column + result column; stacks on phone */
+:root{color-scheme:light dark;--bg:light-dark(#ffd400,#17140a);--paper:light-dark(#fff,#1f1d17);--ink:light-dark(#111,#f3efe2);--mut:light-dark(#6b6b6b,#a49f8f);--line:light-dark(#e3e3e3,#3a362b);--acc:#e6007e;--soft:light-dark(#f6f6f2,#2a271f)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Archivo,system-ui,sans-serif;overflow-x:clip}
+.wrap{max-width:1180px;margin:0 auto;padding:clamp(18px,3vw,40px) max(4vw,14px) 60px}
+header{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;margin-bottom:22px}
+h1{font-size:clamp(30px,5vw,46px);line-height:1.05;margin:0;font-weight:800;letter-spacing:-.02em}
+h1 small{display:block;font-size:16px;font-weight:400;letter-spacing:0;margin-top:6px;color:light-dark(#3d3500,#cfc8b0)}
+.top{display:flex;gap:8px;flex-wrap:wrap}
+select,input,button{font:inherit;font-size:16px;color:var(--ink)}
+select,input{background:var(--paper);border:1.5px solid var(--line);border-radius:10px;padding:9px 11px;min-height:44px}
+input:focus,select:focus,button:focus-visible{outline:3px solid var(--acc);outline-offset:1px}
+button{cursor:pointer;min-height:44px;border-radius:10px;border:1.5px solid var(--ink);background:var(--paper);padding:8px 14px;font-weight:600}
+button.pri{background:var(--ink);color:var(--paper)}
+button.ghost{border-color:transparent;background:transparent;color:var(--mut);padding:8px}
+.grid{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:28px;align-items:start}
+@media(max-width:860px){.grid{grid-template-columns:minmax(0,1fr)}}
+.receipt{background:var(--paper);padding:26px clamp(16px,3vw,30px) 30px;position:relative;filter:drop-shadow(0 10px 18px rgba(0,0,0,.18))}
+.receipt::before,.receipt::after{content:"";position:absolute;left:0;right:0;height:12px;background:linear-gradient(-45deg,transparent 8px,var(--paper) 0) 0 0/16px 12px repeat-x,linear-gradient(45deg,transparent 8px,var(--paper) 0) 0 0/16px 12px repeat-x}
+.receipt::before{top:-11px;transform:rotate(180deg)}.receipt::after{bottom:-11px}
+h2{font-size:20px;margin:0 0 10px;font-weight:800}
+.sec{padding:18px 0;border-bottom:2px dashed var(--line)}.sec:first-child{padding-top:0}.sec:last-child{border:0;padding-bottom:0}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.row input{flex:1 1 140px}
+.chips{display:flex;gap:6px;flex-wrap:wrap}
+.chip{display:inline-flex;align-items:center;gap:6px;border-radius:999px;padding:6px 8px 6px 12px;min-height:36px;font-weight:600;font-size:15px;border:1.5px solid var(--c);background:transparent;color:var(--ink)}
+.chip i{width:10px;height:10px;border-radius:50%;background:var(--c);display:inline-block}
+.chip.on{background:var(--c);color:#fff}.chip.on i{background:#fff}
+.chip .x{border:0;background:none;min-height:0;padding:0 4px;color:inherit;font-size:18px;line-height:1}
+.item{padding:12px 0;border-bottom:1px solid var(--line)}
+.item:last-child{border:0}
+.ih{display:grid;grid-template-columns:minmax(0,1fr) 64px 104px 36px;gap:6px;align-items:center;margin-bottom:8px}
+.ih input{min-height:40px;padding:7px 9px}
+.ih .p{font-family:"JetBrains Mono",monospace;text-align:right}
+.ih .q{text-align:center}
+.ih button{min-height:40px;padding:0;border:0;background:none;color:var(--mut);font-size:20px}
+.hint{font-size:13px;color:var(--mut);margin:6px 0 0}
+.mono{font-family:"JetBrains Mono",monospace;white-space:nowrap}
+.extras{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.extras label{font-size:14px;color:var(--mut);display:grid;gap:4px}
+@media(max-width:480px){.extras{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.ih{grid-template-columns:minmax(0,1fr) 52px 88px 30px}}
+.scan{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.scan label.btn{display:inline-flex;align-items:center;min-height:44px;padding:8px 14px;border-radius:10px;background:var(--acc);color:#fff;font-weight:700;cursor:pointer}
+.scan input[type=file]{position:absolute;opacity:0;width:1px;height:1px}
+textarea{width:100%;min-height:110px;font:15px/1.4 "JetBrains Mono",monospace;background:var(--soft);color:var(--ink);border:1.5px solid var(--line);border-radius:10px;padding:10px;margin-top:8px}
+.status{font-size:14px;color:var(--acc);font-weight:600;min-height:20px;margin-top:6px}
+.res{position:sticky;top:16px}
+.total{background:var(--ink);color:var(--paper);border-radius:16px;padding:20px 22px;margin-bottom:14px}
+.total .big{font-family:"JetBrains Mono",monospace;font-size:clamp(34px,5vw,48px);font-weight:700;line-height:1.05}
+.total .sub{opacity:.75;font-size:14px}
+.person{background:var(--paper);border-radius:14px;padding:14px 16px;margin-bottom:10px;border-left:8px solid var(--c)}
+.person summary{display:flex;justify-content:space-between;gap:10px;cursor:pointer;list-style:none;font-weight:800;font-size:18px;align-items:baseline}
+.person summary::-webkit-details-marker{display:none}
+.person summary .mono{font-size:20px}
+.person ul{margin:10px 0 0;padding:0;list-style:none;font-size:14px;color:var(--mut)}
+.person li{display:flex;justify-content:space-between;gap:10px;padding:2px 0}
+.bar{height:6px;background:var(--soft);border-radius:3px;margin-top:8px;overflow:hidden}.bar b{display:block;height:100%;background:var(--c)}
+.share{display:grid;gap:8px;margin-top:14px}
+.share button{width:100%}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%) translateY(30px);background:var(--ink);color:var(--paper);padding:12px 18px;border-radius:12px;font-weight:600;opacity:0;transition:.25s;pointer-events:none;z-index:9}
+.toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+.banner{background:var(--acc);color:#fff;border-radius:12px;padding:12px 16px;margin-bottom:16px;font-weight:600;display:none}
+.empty{color:var(--mut);font-size:15px;padding:8px 0}
+.sample{font-size:13px;color:var(--mut)}
+@media(prefers-reduced-motion:reduce){.toast{transition:none}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>SplitSnap<small data-t="tag">Snap the receipt. Tap who had what. Send everyone their share.</small></h1>
+    <div class="top">
+      <select id="lang" aria-label="Language"><option value="en">English</option><option value="uk">Українська</option></select>
+      <select id="cur" aria-label="Currency"></select>
+    </div>
+  </header>
+  <div class="banner" id="banner"></div>
+  <div class="grid">
+    <div class="receipt">
+      <div class="sec">
+        <h2 data-t="scanH">1. Scan or paste the receipt</h2>
+        <div class="scan">
+          <label class="btn" for="file" data-t="scanBtn">Photo of receipt</label>
+          <input type="file" id="file" accept="image/*">
+          <button id="pasteBtn" data-t="pasteBtn">Paste text</button>
+        </div>
+        <div id="pasteBox" hidden>
+          <textarea id="pasteTxt" placeholder="Margherita 12.50&#10;Cola x2 6.00"></textarea>
+          <div class="row" style="margin-top:8px"><button class="pri" id="parseBtn" data-t="parseBtn">Add items</button></div>
+        </div>
+        <div class="status" id="status"></div>
+      </div>
+      <div class="sec">
+        <h2 data-t="peopleH">2. Who's at the table</h2>
+        <form class="row" id="pForm"><input id="pName" maxlength="24" autocomplete="off" data-tp="pPh" placeholder="Name"><button class="pri" data-t="add">Add</button></form>
+        <div class="chips" id="people" style="margin-top:10px"></div>
+      </div>
+      <div class="sec">
+        <h2 data-t="itemsH">3. Items — tap who shared each</h2>
+        <div id="items"></div>
+        <div class="row" style="margin-top:10px"><button id="addItem" data-t="addItem">+ Add item</button><span class="sample" id="sampleNote" data-t="sample">Sample dinner shown — replace with yours.</span></div>
+        <p class="hint" data-t="hintAll">Nobody tapped? The item is split between everyone.</p>
+      </div>
+      <div class="sec">
+        <h2 data-t="extraH">4. Tip, tax, discount</h2>
+        <div class="extras">
+          <label><span data-t="tip">Tip / service %</span><input id="tip" type="number" min="0" step="0.5" inputmode="decimal"></label>
+          <label><span data-t="tax">Tax %</span><input id="tax" type="number" min="0" step="0.5" inputmode="decimal"></label>
+          <label><span data-t="disc">Discount</span><input id="disc" type="number" min="0" step="0.01" inputmode="decimal"></label>
+        </div>
+        <div class="row" style="margin-top:14px"><button class="ghost" id="reset" data-t="reset">Start a new bill</button></div>
+      </div>
+    </div>
+    <aside class="res">
+      <div class="total"><div class="sub" data-t="totalL">Total bill</div><div class="big" id="total">0</div><div class="sub" id="totSub"></div></div>
+      <div id="result"></div>
+      <div class="share">
+        <button class="pri" id="copyLink" data-t="copyLink">Copy link for everyone</button>
+        <button id="copyText" data-t="copyText">Copy as message</button>
+      </div>
+    </aside>
+  </div>
+</div>
+<div class="toast" id="toast"></div>
+<script>
+{
+const T={en:{tag:"Snap the receipt. Tap who had what. Send everyone their share.",scanH:"1. Scan or paste the receipt",scanBtn:"Photo of receipt",pasteBtn:"Paste text",parseBtn:"Add items",peopleH:"2. Who's at the table",pPh:"Name",add:"Add",itemsH:"3. Items — tap who shared each",addItem:"+ Add item",sample:"Sample dinner shown — replace with yours.",hintAll:"Nobody tapped? The item is split between everyone.",extraH:"4. Tip, tax, discount",tip:"Tip / service %",tax:"Tax %",disc:"Discount",reset:"Start a new bill",totalL:"Total bill",copyLink:"Copy link for everyone",copyText:"Copy as message",itemPh:"Item",noPeople:"Add at least one person.",noItems:"No items yet — scan a receipt or add one.",everyone:"everyone",tipL:"Tip",taxL:"Tax",discL:"Discount",subL:"Items",copied:"Copied!",copyFail:"Couldn't copy — select and copy manually.",ocrLoad:"Loading text recognition…",ocrRun:"Reading receipt…",ocrDone:n=>`Added ${n} items. Check the prices.`,ocrNone:"Couldn't find prices. Try Paste text.",ocrFail:"Recognition isn't available here. Use Paste text instead.",shared:"You opened a shared bill. Find your name below.",msgHead:"Our bill",msgFoot:"Split with SplitSnap",people:n=>`${n} people`,each:"avg"},
+uk:{tag:"Сфотографуй чек. Познач, хто що їв. Надішли кожному його суму.",scanH:"1. Скануй або встав чек",scanBtn:"Фото чека",pasteBtn:"Вставити текст",parseBtn:"Додати позиції",peopleH:"2. Хто за столом",pPh:"Ім'я",add:"Додати",itemsH:"3. Позиції — познач, хто ділив",addItem:"+ Додати позицію",sample:"Показано приклад — замініть своїм чеком.",hintAll:"Нікого не позначено? Позиція ділиться на всіх.",extraH:"4. Чайові, податок, знижка",tip:"Чайові / сервіс %",tax:"Податок %",disc:"Знижка",reset:"Новий рахунок",totalL:"Разом за рахунком",copyLink:"Скопіювати посилання для всіх",copyText:"Скопіювати як повідомлення",itemPh:"Позиція",noPeople:"Додайте хоча б одну людину.",noItems:"Позицій ще немає — скануйте чек або додайте вручну.",everyone:"всі",tipL:"Чайові",taxL:"Податок",discL:"Знижка",subL:"Позиції",copied:"Скопійовано!",copyFail:"Не вдалося скопіювати — виділіть вручну.",ocrLoad:"Завантажую розпізнавання тексту…",ocrRun:"Читаю чек…",ocrDone:n=>`Додано позицій: ${n}. Перевірте ціни.`,ocrNone:"Не знайшов цін. Спробуйте «Вставити текст».",ocrFail:"Розпізнавання тут недоступне. Скористайтесь «Вставити текст».",shared:"Ви відкрили спільний рахунок. Знайдіть своє ім'я нижче.",msgHead:"Наш рахунок",msgFoot:"Поділено в SplitSnap",people:n=>`${n} осіб`,each:"в середньому"}};
+const CUR=["USD","EUR","UAH","GBP","PLN","CAD","AUD","CHF","CZK","TRY","JPY","INR","BRL","MXN"];
+const COL=["#e6007e","#1f6fff","#ff6a00","#7a3cff","#00a389","#d4a000","#e5243b","#0aa4c4"];
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+let uid=Date.now();const nid=()=>(uid++).toString(36);
+const navLang=(navigator.language||"en").slice(0,2);
+const sample=()=>{const p=[["Anna"],["Max"],["Olena"],["Tom"]].map(([n],i)=>({id:"p"+i,name:n,c:COL[i]}));return{lang:navLang==="uk"?"uk":"en",cur:navLang==="uk"?"UAH":"USD",tip:10,tax:0,disc:0,people:p,items:[{id:"i1",name:"Margherita",price:12.5,qty:1,who:["p0","p1"]},{id:"i2",name:"Pepperoni",price:14,qty:1,who:["p2","p3"]},{id:"i3",name:"Caesar salad",price:9,qty:1,who:["p0"]},{id:"i4",name:"Lemonade",price:3.5,qty:4,who:[]},{id:"i5",name:"Tiramisu",price:7,qty:1,who:["p1","p2"]}],isSample:true}};
+let S;let fromLink=false;
+function load(){const h=location.hash;if(h.startsWith("#s")&&h.length>3){try{const j=decodeURIComponent(escape(atob(h.slice(2).replace(/-/g,"+").replace(/_/g,"/"))));S=JSON.parse(j);S.isSample=false;fromLink=true;return}catch(e){}}
+try{const d=localStorage.getItem("splitsnap");if(d){S=JSON.parse(d);return}}catch(e){}S=sample()}
+function save(){try{localStorage.setItem("splitsnap",JSON.stringify(S))}catch(e){}}
+const t=k=>(T[S.lang]||T.en)[k];
+function money(v){try{return new Intl.NumberFormat(S.lang==="uk"?"uk-UA":undefined,{style:"currency",currency:S.cur}).format(v)}catch(e){return v.toFixed(2)+" "+S.cur}}
+function compute(){const ids=S.people.map(p=>p.id);const per={};S.people.forEach(p=>per[p.id]={sub:0,lines:[]});let sub=0;
+for(const it of S.items){const amt=(+it.price||0)*(+it.qty||1);sub+=amt;let who=it.who.filter(w=>ids.includes(w));const all=!who.length;if(all)who=ids;if(!who.length)continue;const sh=amt/who.length;who.forEach(w=>{per[w].sub+=sh;per[w].lines.push([(it.name||t("itemPh"))+(who.length>1?` ÷${who.length}`:""),sh])})}
+const disc=Math.min(+S.disc||0,sub);const after=sub-disc;const tip=after*(+S.tip||0)/100;const tax=after*(+S.tax||0)/100;const total=after+tip+tax;
+S.people.forEach(p=>{const r=sub?per[p.id].sub/sub:0;per[p.id].total=r*total;per[p.id].ratio=total?per[p.id].total/total:0});return{sub,disc,tip,tax,total,per}}
+function renderStatic(){document.documentElement.lang=S.lang;$("lang").value=S.lang;
+$("cur").innerHTML=CUR.map(c=>`<option${c===S.cur?" selected":""}>${c}</option>`).join("");
+document.querySelectorAll("[data-t]").forEach(e=>{const v=t(e.dataset.t);if(typeof v==="string")e.textContent=v});
+document.querySelectorAll("[data-tp]").forEach(e=>e.placeholder=t(e.dataset.tp));
+$("tip").value=S.tip||"";$("tax").value=S.tax||"";$("disc").value=S.disc||"";$("sampleNote").hidden=!S.isSample;
+if(fromLink){$("banner").textContent=t("shared");$("banner").style.display="block"}}
+function renderPeople(){$("people").innerHTML=S.people.length?S.people.map(p=>`<span class="chip on" style="--c:${p.c}"><span>${esc(p.name)}</span><button class="x" data-del="${p.id}" aria-label="Remove">×</button></span>`).join(""):`<div class="empty">${t("noPeople")}</div>`}
+function renderItems(){$("items").innerHTML=S.items.length?S.items.map(it=>`<div class="item" data-id="${it.id}"><div class="ih"><input data-f="name" value="${esc(it.name)}" placeholder="${esc(t("itemPh"))}" aria-label="${esc(t("itemPh"))}"><input class="q" data-f="qty" type="number" min="1" step="1" inputmode="numeric" value="${esc(it.qty)}" aria-label="Qty"><input class="p" data-f="price" type="number" min="0" step="0.01" inputmode="decimal" value="${esc(it.price)}" aria-label="Price"><button data-rm aria-label="Remove">×</button></div><div class="chips">${S.people.map(p=>`<button class="chip${it.who.includes(p.id)?" on":""}" style="--c:${p.c}" data-tog="${p.id}"><i></i>${esc(p.name)}</button>`).join("")}</div></div>`).join(""):`<div class="empty">${t("noItems")}</div>`}
+function renderResult(){const r=compute();$("total").textContent=money(r.total);
+const bits=[`${t("subL")} ${money(r.sub)}`];if(r.disc)bits.push(`${t("discL")} −${money(r.disc)}`);if(r.tip)bits.push(`${t("tipL")} ${money(r.tip)}`);if(r.tax)bits.push(`${t("taxL")} ${money(r.tax)}`);
+$("totSub").textContent=bits.join(" · ")+(S.people.length?` · ${t("people")(S.people.length)}`:"");
+$("result").innerHTML=S.people.map(p=>{const x=r.per[p.id];return`<details class="person" style="--c:${p.c}"><summary><span>${esc(p.name)}</span><span class="mono">${esc(money(x.total))}</span></summary><div class="bar"><b style="width:${(x.ratio*100).toFixed(1)}%"></b></div><ul>${x.lines.map(([n,v])=>`<li><span>${esc(n)}</span><span class="mono">${esc(money(v))}</span></li>`).join("")}</ul></details>`}).join("")||`<div class="person" style="--c:#999">${t("noPeople")}</div>`;save()}
+function all(){renderStatic();renderPeople();renderItems();renderResult()}
+function touch(){if(S.isSample){S.isSample=false;$("sampleNote").hidden=true}}
+$("lang").onchange=e=>{S.lang=e.target.value;all()};
+$("cur").onchange=e=>{S.cur=e.target.value;renderResult()};
+["tip","tax","disc"].forEach(k=>$(k).oninput=e=>{S[k]=parseFloat(e.target.value)||0;renderResult()});
+$("pForm").onsubmit=e=>{e.preventDefault();const n=$("pName").value.trim();if(!n)return;touch();S.people.push({id:nid(),name:n,c:COL[S.people.length%COL.length]});$("pName").value="";renderPeople();renderItems();renderResult()};
+$("people").onclick=e=>{const d=e.target.closest("[data-del]");if(!d)return;touch();S.people=S.people.filter(p=>p.id!==d.dataset.del);S.items.forEach(i=>i.who=i.who.filter(w=>w!==d.dataset.del));renderPeople();renderItems();renderResult()};
+$("items").onclick=e=>{const row=e.target.closest(".item");if(!row)return;const it=S.items.find(i=>i.id===row.dataset.id);
+if(e.target.closest("[data-rm]")){touch();S.items=S.items.filter(i=>i!==it);renderItems();renderResult();return}
+const tg=e.target.closest("[data-tog]");if(tg){touch();const id=tg.dataset.tog;it.who=it.who.includes(id)?it.who.filter(w=>w!==id):[...it.who,id];tg.classList.toggle("on");renderResult()}};
+$("items").oninput=e=>{const f=e.target.dataset.f;if(!f)return;const it=S.items.find(i=>i.id===e.target.closest(".item").dataset.id);touch();it[f]=f==="name"?e.target.value:parseFloat(e.target.value)||0;renderResult()};
+$("addItem").onclick=()=>{touch();S.items.push({id:nid(),name:"",price:0,qty:1,who:[]});renderItems();renderResult();const ins=$("items").querySelectorAll('[data-f="name"]');ins[ins.length-1]?.focus()};
+$("reset").onclick=()=>{S={lang:S.lang,cur:S.cur,tip:0,tax:0,disc:0,people:[],items:[],isSample:false};fromLink=false;$("banner").style.display="none";try{history.replaceState(null,"",location.pathname)}catch(e){}all()};
+const SKIP=/total|subtotal|sum|tax|vat|change|cash|card|visa|master|balance|tip|разом|сума|всього|пдв|решта|готівка|картка|знижка|discount/i;
+function parse(txt){const out=[];for(let line of txt.split(/\n/)){line=line.trim();if(!line||SKIP.test(line))continue;const m=line.match(/^(.*?)[\s.:*=-]*(\d{1,6}[.,]\d{2})\s*[A-ZА-Я€$₴£]{0,3}$/i);if(!m)continue;let name=m[1].trim(),qty=1;const q=name.match(/^(\d{1,2})\s*[x×*]\s*(.+)$/i)||name.match(/^(.+?)\s+[x×*]?\s*(\d{1,2})\s*[x×*]?$/i);
+if(q){if(/^\d/.test(q[1])){qty=+q[1];name=q[2]}else{name=q[1];qty=+q[2]}}const total=parseFloat(m[2].replace(",","."));if(!name||total<=0)continue;out.push({id:nid(),name:name.replace(/\s{2,}/g," ").slice(0,40),price:+(total/qty).toFixed(2),qty,who:[]})}return out}
+function addParsed(list){const st=$("status");if(!list.length){st.textContent=t("ocrNone");return}if(S.isSample){S.items=[];touch()}S.items.push(...list);st.textContent=t("ocrDone")(list.length);renderItems();renderResult()}
+$("pasteBtn").onclick=()=>{$("pasteBox").hidden=!$("pasteBox").hidden;if(!$("pasteBox").hidden)$("pasteTxt").focus()};
+$("parseBtn").onclick=()=>{addParsed(parse($("pasteTxt").value));$("pasteTxt").value="";$("pasteBox").hidden=true};
+function loadTess(){return new Promise((res,rej)=>{if(window.Tesseract)return res();const s=document.createElement("script");s.src="https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js";s.onload=res;s.onerror=rej;document.head.appendChild(s)})}
+$("file").onchange=async e=>{const f=e.target.files[0];if(!f)return;const st=$("status");st.textContent=t("ocrLoad");
+try{await loadTess();st.textContent=t("ocrRun");const r=await Promise.race([Tesseract.recognize(f,"eng+ukr"),new Promise((_,rj)=>setTimeout(()=>rj("timeout"),90000))]);addParsed(parse(r.data.text))}catch(err){st.textContent=t("ocrFail");$("pasteBox").hidden=false}e.target.value=""};
+function link(){const j=JSON.stringify({lang:S.lang,cur:S.cur,tip:S.tip,tax:S.tax,disc:S.disc,people:S.people,items:S.items});const b=btoa(unescape(encodeURIComponent(j))).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"");return location.href.split("#")[0]+"#s"+b}
+function msg(){const r=compute();return[`🧾 ${t("msgHead")}: ${money(r.total)}`,...S.people.map(p=>`• ${p.name}: ${money(r.per[p.id].total)}`),"",t("msgFoot")].join("\n")}
+let tt;function toast(s){const e=$("toast");e.textContent=s;e.classList.add("show");clearTimeout(tt);tt=setTimeout(()=>e.classList.remove("show"),1800)}
+async function copy(s){try{await navigator.clipboard.writeText(s);toast(t("copied"))}catch(e){$("pasteBox").hidden=false;$("pasteTxt").value=s;$("pasteTxt").select();toast(t("copyFail"))}}
+$("copyLink").onclick=()=>copy(msg()+"\n"+link());
+$("copyText").onclick=()=>copy(msg());
+load();all();
+}
+</script>
+</body>
+</html>
