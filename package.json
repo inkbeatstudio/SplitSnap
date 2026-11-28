@@ -1,0 +1,19 @@
+{
+  "name": "splitsnap",
+  "version": "1.0.0",
+  "description": "SplitSnap — split the bill",
+  "scripts": {
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy"
+  },
+  "author": "",
+  "license": "UNLICENSED",
+  "devDependencies": {
+    "wrangler": "^4.169.0"
+  },
+  "dependencies": {
+    "qrcode-generator": "^1.4.4"
+  },
+  "type": "module",
+  "private": true
+}

@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>SplitSnap — split the bill</title>
+<meta name="description" content="Snap the receipt, everyone taps what they had, pay in one tap. Free, no sign-up.">
+<meta name="theme-color" content="#ffd400">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<meta property="og:title" content="SplitSnap — split the bill in 30 seconds">
+<meta property="og:description" content="Snap the receipt, everyone taps what they had, pay in one tap.">
+<meta property="og:image" content="icons/icon-512.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;600;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="brand">
+      <svg viewBox="0 0 48 48" aria-hidden="true"><path d="M10 4h28v38l-4.7-3-4.6 3-4.7-3-4.6 3-4.7-3-4.7 3z" fill="#fff" stroke="#111" stroke-width="2.5" stroke-linejoin="round"/><path d="M16 14h16M16 20h16M16 26h9" stroke="#111" stroke-width="2.5" stroke-linecap="round"/><circle cx="31" cy="29" r="5" fill="#e6007e"/></svg>
+      <h1>SplitSnap<span class="tag" data-t="tag"></span></h1>
+    </div>
+    <div class="top">
+      <button id="installBtn" class="sm" hidden data-t="install"></button>
+      <button id="setBtn" class="sm" aria-label="Settings">⚙ <span data-t="settings"></span></button>
+      <select id="lang" aria-label="Language"></select>
+      <select id="cur" aria-label="Currency"></select>
+    </div>
+  </header>
+
+  <div class="roombar" id="roombar"><span class="dot" id="dot"></span><span id="roomTxt"></span><span style="flex:1"></span><button class="sm" id="roomQrBtn">QR</button></div>
+  <div class="banner" id="banner" hidden></div>
+
+  <div class="grid">
+    <div class="receipt" id="receipt">
+      <div class="stamp" id="stamp">PAID</div>
+      <section class="sec" id="secScan">
+        <h2><b>1</b><span data-t="scanH"></span></h2>
+        <div class="scan">
+          <label class="btn" for="file" data-t="scanBtn"></label>
+          <input type="file" id="file" accept="image/*">
+          <button id="pasteBtn" data-t="pasteBtn"></button>
+        </div>
+        <div id="pasteBox" hidden>
+          <textarea id="pasteTxt" placeholder="Margherita 12.50&#10;Cola x2 6.00"></textarea>
+          <div class="row" style="margin-top:8px"><button class="pri" id="parseBtn" data-t="parseBtn"></button></div>
+        </div>
+        <div class="status" id="status" role="status"></div>
+      </section>
+      <section class="sec">
+        <h2><b>2</b><span data-t="peopleH"></span></h2>
+        <form class="row" id="pForm"><input id="pName" maxlength="24" autocomplete="off" data-tp="pPh"><button class="pri" data-t="add"></button></form>
+        <div class="chips" id="people" style="margin-top:10px"></div>
+      </section>
+      <section class="sec">
+        <h2><b>3</b><span data-t="itemsH"></span></h2>
+        <div id="items"></div>
+        <div class="row" style="margin-top:10px"><button id="addItem" data-t="addItem"></button><span class="sample" id="sampleNote" data-t="sample"></span></div>
+        <p class="hint" data-t="hintAll"></p>
+      </section>
+      <section class="sec">
+        <h2><b>4</b><span data-t="extraH"></span></h2>
+        <div class="extras">
+          <label class="f"><span data-t="tip"></span><input id="tip" type="number" min="0" step="0.5" inputmode="decimal"></label>
+          <label class="f"><span data-t="tax"></span><input id="tax" type="number" min="0" step="0.5" inputmode="decimal"></label>
+          <label class="f"><span data-t="disc"></span><input id="disc" type="number" min="0" step="0.01" inputmode="decimal"></label>
+        </div>
+      </section>
+      <section class="sec">
+        <h2><b>5</b><span data-t="payerH"></span></h2>
+        <p class="hint" data-t="payerHint" style="margin:0 0 8px"></p>
+        <div class="chips" id="payers"></div>
+        <div class="row" style="margin-top:10px"><button id="detailsBtn" data-t="detailsBtn"></button></div>
+        <p class="hint" id="nudge" data-t="nudge"></p>
+        <form class="form" id="payForm" hidden>
+          <label class="f full"><span data-t="fName"></span><input name="name" maxlength="70" autocomplete="name"></label>
+          <label class="f full"><span data-t="fIban"></span><input name="iban" maxlength="42" autocomplete="off" placeholder="UA21 3223 1300 0002 6007 2335 6600 1" spellcheck="false"></label>
+          <label class="f"><span data-t="fIpn"></span><input name="ipn" maxlength="10" inputmode="numeric" autocomplete="off"></label>
+          <label class="f"><span data-t="fCard"></span><input name="card" maxlength="23" inputmode="numeric" autocomplete="cc-number"></label>
+          <label class="f"><span data-t="fPaypal"></span><input name="paypal" maxlength="40" autocomplete="off"></label>
+          <label class="f"><span data-t="fRevolut"></span><input name="revolut" maxlength="40" autocomplete="off"></label>
+          <label class="f full"><span data-t="fMono"></span><input name="mono" maxlength="120" placeholder="https://send.monobank.ua/jar/…" autocomplete="off"></label>
+          <div class="full err" id="payErr"></div>
+          <p class="hint full" data-t="privacy" style="margin:0"></p>
+          <div class="full"><button class="pri" data-t="saveDetails"></button></div>
+        </form>
+        <div class="row" style="margin-top:14px"><button class="ghost" id="reset" data-t="reset"></button></div>
+      </section>
+    </div>
+
+    <aside class="res">
+      <div id="meBox"></div>
+      <div class="total"><div class="sub" data-t="totalL"></div><div class="big mono" id="total">0</div><div class="sub" id="totSub"></div></div>
+      <div id="result"></div>
+      <div class="share">
+        <button class="acc" id="liveBtn" hidden data-t="live"></button>
+        <p class="hint" id="liveHint" hidden data-t="liveHint" style="margin:-2px 0 4px"></p>
+        <div class="two"><button id="copyLink" data-t="copyLink"></button><button id="copyText" data-t="copyText"></button></div>
+        <div class="two"><button id="storyBtn" data-t="story"></button><button id="rouletteBtn" data-t="roulette"></button></div>
+      </div>
+    </aside>
+  </div>
+  <footer>SplitSnap · <span data-t="privacy"></span></footer>
+</div>
+
+<dialog id="dlgQr"><h3 id="qrTitle"></h3><p id="qrSub"></p><div class="qr" id="qrBox"></div><div class="row" id="qrActions"></div><form method="dialog" style="margin-top:10px"><button style="width:100%" data-t="close"></button></form></dialog>
+<dialog id="dlgWho"><h3 data-t="who"></h3><p data-t="whoHint"></p><div class="list" id="whoList"></div><form class="row" id="whoForm"><input id="whoName" maxlength="24" data-tp="pPh" autocomplete="given-name"><button class="pri" data-t="join"></button></form></dialog>
+<dialog id="dlgRoulette"><h3 data-t="roulette"></h3><div class="wheel" id="wheel">?</div><div class="row"><button class="acc" id="spinBtn" data-t="spin" style="flex:1"></button><form method="dialog"><button data-t="close"></button></form></div></dialog>
+<dialog id="dlgSet"><h3 data-t="setH"></h3><p data-t="setHint"></p>
+<form class="form" id="setForm" style="margin-top:0">
+  <label class="f full"><span data-t="myName"></span><input name="me" maxlength="24" autocomplete="given-name"></label>
+  <label class="f full"><span data-t="fName"></span><input name="name" maxlength="70" autocomplete="name"></label>
+  <label class="f full"><span data-t="fIban"></span><input name="iban" maxlength="42" autocomplete="off" spellcheck="false"></label>
+  <label class="f"><span data-t="fIpn"></span><input name="ipn" maxlength="10" inputmode="numeric" autocomplete="off"></label>
+  <label class="f"><span data-t="fCard"></span><input name="card" maxlength="23" inputmode="numeric" autocomplete="cc-number"></label>
+  <label class="f"><span data-t="fPaypal"></span><input name="paypal" maxlength="40" autocomplete="off"></label>
+  <label class="f"><span data-t="fRevolut"></span><input name="revolut" maxlength="40" autocomplete="off"></label>
+  <label class="f full"><span data-t="fMono"></span><input name="mono" maxlength="120" placeholder="https://send.monobank.ua/jar/…" autocomplete="off"></label>
+  <div class="full err" id="setErr"></div>
+  <p class="hint full" style="margin:0"><span data-t="autofillHint"></span> <span data-t="privacy"></span></p>
+  <div class="full row"><button class="pri" data-t="saveDetails" style="flex:1"></button><button type="button" id="setClose" data-t="close"></button></div>
+</form></dialog>
+<div class="toast" id="toast" role="status"></div>
+
+<script src="qrcode.js"></script>
+<script type="module" src="app.js"></script>
+</body>
+</html>
