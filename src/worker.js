@@ -88,6 +88,10 @@ export class Room {
         st.people = st.people.filter(p => p.id !== m.id); st.items.forEach(i => i.who = i.who.filter(w => w !== m.id)); delete st.paid[m.id];
         if (st.payer === m.id) st.payer = st.people[0]?.id || null; break;
       }
+      case "rename": {
+        const p = st.people.find(x => x.id === m.id); if (!p) return; p.name = str(m.name, 24) || p.name; break;
+      }
+      case "splitEqual": { st.items.forEach(i => i.who = []); break; }
       case "paid": {
         if (!ids().has(m.person)) return;
         if (m.status === "sent" || m.status === "ok") st.paid[m.person] = m.status; else delete st.paid[m.person]; break;

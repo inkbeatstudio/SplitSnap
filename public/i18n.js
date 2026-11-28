@@ -2,6 +2,12 @@
 export const LANGS = { en: "English", uk: "Українська" };
 export const T = {
   en: {
+    hello: "Hi! What's your name?", helloHint: "Friends will see it in shared bills. No passwords or email — everything stays on your phone.", start: "Let's go", skip: "Later", addPayNow: "Add payment details (optional)",
+    recent: "Recent:", you: "you", achBtn: "Achievements", achH: "Achievements & stats", achUnlocked: a => `Achievement unlocked: ${a}`, achCount: (a, b) => `${a} of ${b}`,
+    stBills: "Bills", stPeople: "Friends", stItems: "Items", stTotal: "Split in total", stTop: "You split most with", times: n => `${n}×`,
+    histH: "History", histEmpty: "Your bills will appear here.", open: "Open", myYear: "My year in SplitSnap", yearCard: "“My year” card",
+    splitEqual: "Split everything equally", remind: "Remind who hasn't paid", remindHead: "Friendly reminder about our bill", nobodyOwes: "Everyone has paid already",
+    ach: { first: ["First bill", "Split your first bill"], scanner: ["Scanner", "Read a receipt from a photo"], live: ["Live!", "Start a live bill"], settled: ["Settled", "Everyone paid their share"], speedy: ["Lightning", "Everyone settled within 15 minutes"], party: ["Life of the party", "A bill for 6+ people"], bigtable: ["Big table", "A bill for 10+ people"], generous: ["Big heart", "Pay for everyone 5 times"], regular: ["Regular", "10 bills"], legend: ["Legend", "50 bills"], crew: ["The crew", "Split with 10 different people"], night: ["Midnight feast", "A bill after 11 pm"], tipper: ["Great tipper", "Tip 15% or more"], traveler: ["Traveller", "Bills in 3 currencies"], lucky: ["Lucky spin", "Spin the roulette"], story: ["Story star", "Share the bill image"] },
     settings: "My details", setH: "My details", setHint: "Enter once — your name and payment details are added to every new bill automatically.", myName: "Your name",
     saved: "Saved", autofillHint: "Tip: your browser can fill in a saved card or scan it with the camera.", nudge: "Tip: save your name and payment details once in ⚙ My details — they'll fill in by themselves next time.",
     tag: "Snap the receipt. Everyone taps what they had. Pay in one tap.",
@@ -36,6 +42,12 @@ export const T = {
     purpose: "Share of the bill", payH: "How to pay", liveOn: "Live bill", creating: "Creating…", liveFail: "Couldn't start a live bill. Check the connection.",
   },
   uk: {
+    hello: "Привіт! Як вас звати?", helloHint: "Ім'я бачитимуть друзі у спільних рахунках. Без паролів і пошти — усе зберігається на вашому телефоні.", start: "Почати", skip: "Пізніше", addPayNow: "Додати реквізити (можна потім)",
+    recent: "Нещодавні:", you: "ви", achBtn: "Досягнення", achH: "Досягнення й статистика", achUnlocked: a => `Нове досягнення: ${a}`, achCount: (a, b) => `${a} з ${b}`,
+    stBills: "Рахунків", stPeople: "Друзів", stItems: "Позицій", stTotal: "Усього поділено", stTop: "Найчастіше ділите з", times: n => `${n}×`,
+    histH: "Історія", histEmpty: "Тут з'являтимуться ваші рахунки.", open: "Відкрити", myYear: "Мій рік у SplitSnap", yearCard: "Картка «Мій рік»",
+    splitEqual: "Поділити все порівну", remind: "Нагадати тим, хто не оплатив", remindHead: "Дружнє нагадування про наш рахунок", nobodyOwes: "Усі вже оплатили",
+    ach: { first: ["Перший чек", "Поділіть свій перший рахунок"], scanner: ["Сканер", "Розпізнайте чек з фото"], live: ["Наживо", "Запустіть рахунок наживо"], settled: ["Розрахувались", "Усі оплатили свою частку"], speedy: ["Блискавка", "Усі розрахувались за 15 хвилин"], party: ["Душа компанії", "Рахунок на 6+ людей"], bigtable: ["Великий стіл", "Рахунок на 10+ людей"], generous: ["Щедра душа", "Оплатіть рахунок за всіх 5 разів"], regular: ["Постійний гість", "10 рахунків"], legend: ["Легенда", "50 рахунків"], crew: ["Своя тусовка", "Ділили з 10 різними людьми"], night: ["Нічна вечеря", "Рахунок після 23:00"], tipper: ["Щедрі чайові", "Чайові від 15%"], traveler: ["Мандрівник", "Рахунки в 3 різних валютах"], lucky: ["Фортуна", "Покрутіть рулетку"], story: ["Зірка сторіз", "Поділіться картинкою рахунку"] },
     settings: "Мої дані", setH: "Мої дані", setHint: "Введіть один раз — ваше ім'я та реквізити автоматично підставлятимуться в кожен новий рахунок.", myName: "Ваше ім'я",
     saved: "Збережено", autofillHint: "Порада: браузер може підставити збережену картку або відсканувати її камерою.", nudge: "Порада: збережіть своє ім'я та реквізити один раз у ⚙ Мої дані — далі вони підставлятимуться самі.",
     tag: "Сфотографуй чек. Кожен позначає своє. Оплата в один дотик.",

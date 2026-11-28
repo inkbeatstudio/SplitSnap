@@ -110,3 +110,15 @@ dialog p{margin:0 0 14px;color:var(--mut);font-size:15px}
 footer{margin-top:40px;font-size:13px;color:light-dark(#3d3500,#a49f8f);text-align:center}
 footer a{color:inherit}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+.recent{margin-top:8px}.recent .lbl{font-size:13px;color:var(--mut);align-self:center;margin-right:2px}
+.recent .chip{border-style:dashed;min-height:34px;font-size:14px;padding:4px 12px}
+dialog.wide{width:min(560px,94vw)}
+dialog h4{margin:18px 0 8px;font-size:16px}
+.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:6px 0 12px}
+.stats div{background:var(--soft);border-radius:12px;padding:10px 12px}.stats b{display:block;font:700 24px/1.1 "JetBrains Mono",monospace}.stats span{font-size:13px;color:var(--mut)}
+.medals{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-top:12px}
+.medal{text-align:center;font-size:12px;line-height:1.25;color:var(--mut)}.medal svg{width:58px;height:58px;display:block;margin:0 auto 4px;color:var(--ink)}.medal b{display:block;color:var(--ink);font-size:13px}
+.medal.off b{color:var(--mut)}
+.hist{display:grid;gap:6px}.hist .h{display:flex;gap:10px;align-items:center;justify-content:space-between;background:var(--soft);border-radius:10px;padding:8px 10px;font-size:14px}
+.hist .h small{display:block;color:var(--mut)}
+@media(max-width:420px){.medals{grid-template-columns:repeat(3,minmax(0,1fr))}}

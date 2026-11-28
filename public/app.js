@@ -1,6 +1,7 @@
 import { T, LANGS } from "./i18n.js";
 import { parseReceipt, ocr } from "./parser.js";
 import * as P from "./pay.js";
+import * as X from "./features.js";
 
 const CUR = ["UAH", "EUR", "USD", "GBP", "PLN", "CZK", "CHF", "CAD", "AUD", "TRY", "JPY", "INR", "BRL", "MXN", "SEK", "NOK", "DKK", "RON", "HUF", "GEL", "MDL", "KZT"];
 const COL = ["#e6007e", "#1f6fff", "#ff6a00", "#7a3cff", "#00a389", "#c99700", "#e5243b", "#0aa4c4", "#6b8e00", "#b5179e"];
@@ -13,7 +14,7 @@ const ls = { get(k, d) { try { const v = localStorage.getItem(k); return v ? JSO
 const navLang = (navigator.language || "en").slice(0, 2);
 let LANG = ls.get("ss-lang", LANGS[navLang] ? navLang : "en");
 const t = (k, ...a) => { const v = (T[LANG] || T.en)[k] ?? T.en[k]; return typeof v === "function" ? v(...a) : v; };
-const emptyBill = cur => ({ v: 1, cur, tip: 0, tax: 0, disc: 0, people: [], items: [], payer: null, pay: {}, paid: {} });
+const emptyBill = cur => ({ v: 1, bid: nid(), started: Date.now(), cur, tip: 0, tax: 0, disc: 0, people: [], items: [], payer: null, pay: {}, paid: {} });
 function sample() {
   const p = ["Anna", "Max", "Olena", "Tom"].map((n, i) => ({ id: "p" + i, name: n, c: COL[i] }));
   return { ...emptyBill(navLang === "uk" ? "UAH" : "USD"), tip: 10, people: p, payer: "p0", isSample: true,
@@ -68,7 +69,22 @@ const debtors = r => S.people.filter(p => p.id !== S.payer && r.per[p.id].total 
 
 // ---------- persistence / sync ----------
 let ws = null, wsTimer = null, setTimer = null, online = 0, backoff = 800;
-function save() { if (!ROOM) ls.set("ss-bill", S); }
+let recTimer = null;
+function save() { if (!ROOM) ls.set("ss-bill", S); clearTimeout(recTimer); recTimer = setTimeout(recordNow, 1200); }
+const selfId = () => ROOM ? ME : S.selfId;
+function recordNow() {
+  if (S.isSample || !S.items.length || S.people.length < 1) return;
+  const r = compute(); if (r.total <= 0) return;
+  const self = S.people.find(p => p.id === selfId()), ds = debtors(r);
+  const { isSample, ...snap } = S;
+  X.recordBill({ bid: ROOM ? "r:" + ROOM : S.bid, ts: S.started || Date.now(), cur: S.cur, total: Math.round(r.total * 100) / 100, n: S.people.length,
+    names: S.people.map(p => p.name), self: self ? self.name : (PROFILE.name || ""), items: S.items.length, tip: +S.tip || 0,
+    payerSelf: !!self && S.payer === self.id, paidAll: !!payer() && ds.length > 0 && ds.every(p => S.paid[p.id] === "ok"), room: ROOM || null }, ROOM ? null : snap);
+  achieve();
+}
+function achieve() { const fresh = X.checkAch(); if (!fresh.length) return renderAchCount(); const a = T[LANG].ach || T.en.ach; toast("★ " + t("achUnlocked", fresh.map(f => a[f.id][0]).join(", "))); X.confetti(); X.buzz(40); renderAchCount(); }
+function flag(k) { if (X.setFlag(k)) achieve(); }
+function renderAchCount() { $("achCount").textContent = Object.keys(X.unlocked()).length + "/" + X.ACH.length; }
 function sendOp(o) { if (ws && ws.readyState === 1) ws.send(JSON.stringify(o)); }
 function commit(op) {
   if (S.isSample && op) { S.isSample = false; }
@@ -82,7 +98,7 @@ function connect() {
   ws.onopen = () => { backoff = 800; roomBar(true); };
   ws.onmessage = e => {
     let m; try { m = JSON.parse(e.data); } catch (x) { return; }
-    if (m.type === "state") { S = fix(m.state); S.isSample = false; if (ME && S.payer === ME && !hasPay(S.pay) && hasPay(PROFILE.pay)) roomSelf(); renderKeepFocus(); if (!ME || !S.people.some(p => p.id === ME)) openWho(); }
+    if (m.type === "state") { S = fix(m.state); S.isSample = false; if (ME && S.payer === ME && !hasPay(S.pay) && hasPay(PROFILE.pay)) roomSelf(); renderKeepFocus(); clearTimeout(recTimer); recTimer = setTimeout(recordNow, 1500); if (!ME || !S.people.some(p => p.id === ME)) openWho(); }
     else if (m.type === "presence") { online = m.n; roomBar(true); }
     else if (m.type === "error") { banner(t("roomErr")); }
   };
@@ -110,7 +126,10 @@ function renderStatic() {
 }
 function banner(s) { $("banner").textContent = s; $("banner").hidden = !s; }
 function renderPeople() {
-  $("people").innerHTML = S.people.length ? S.people.map(p => `<span class="chip on" style="--c:${p.c}"><span>${esc(p.name)}</span><button class="x" data-del="${p.id}" aria-label="Remove ${esc(p.name)}">×</button></span>`).join("") : `<div class="empty">${t("noPeople")}</div>`;
+  $("people").innerHTML = S.people.length ? S.people.map(p => `<span class="chip on" style="--c:${p.c}"><span>${esc(p.name)}${p.id === selfId() ? ` (${t("you")})` : ""}</span><button class="x" data-del="${p.id}" aria-label="Remove ${esc(p.name)}">×</button></span>`).join("") : `<div class="empty">${t("noPeople")}</div>`;
+  const inBill = new Set(S.people.map(p => p.name.toLowerCase()));
+  const rec = ROOM ? [] : X.friends().filter(f => !inBill.has(f.name.toLowerCase()) && f.name !== PROFILE.name).slice(0, 8);
+  $("recent").innerHTML = rec.length ? `<span class="lbl">${t("recent")}</span>` + rec.map(f => `<button class="chip" style="--c:#888" data-friend="${esc(f.name)}">+ ${esc(f.name)}</button>`).join("") : "";
   $("payers").innerHTML = S.people.map(p => `<button class="chip${p.id === S.payer ? " on" : ""}" style="--c:${p.c}" data-payer="${p.id}"><i></i>${esc(p.name)}</button>`).join("");
 }
 function renderItems() {
@@ -161,9 +180,10 @@ function renderResult() {
   } else $("meBox").innerHTML = "";
   // PAID stamp
   const ds = debtors(r), done = pr && ds.length > 0 && ds.every(p => S.paid[p.id] === "ok");
+  $("remindBtn").hidden = !pr || !ds.length || done;
   const stamp = $("stamp"), was = stamp.classList.contains("on");
   stamp.classList.toggle("on", !!done);
-  if (done && !was) toast(t("allPaid"));
+  if (done && !was) { toast(t("allPaid")); X.confetti(); X.buzz(60); if (Date.now() - (S.started || 0) < 15 * 60000) X.setFlag("fast"); clearTimeout(recTimer); recTimer = setTimeout(recordNow, 300); }
 }
 function renderPayForm() {
   const f = $("payForm"); $("nudge").hidden = !!PROFILE.name && hasPay(PROFILE.pay);
@@ -190,10 +210,14 @@ for (const k of ["tip", "tax", "disc"]) $(k).oninput = e => { S[k] = parseFloat(
 $("pForm").onsubmit = e => {
   e.preventDefault(); const n = $("pName").value.trim(); if (!n) return;
   clearSample();
-  const p = { id: nid(), name: n.slice(0, 24), c: COL[S.people.length % COL.length] };
-  S.people.push(p); if (!S.payer) S.payer = p.id;
-  $("pName").value = ""; ROOM ? (sendOp({ op: "join", person: p }), commit()) : commit(); render();
+  addPerson(n); $("pName").value = "";
 };
+function addPerson(n) {
+  const p = { id: nid(), name: n.slice(0, 24), c: COL[S.people.length % COL.length] };
+  S.people.push(p); if (!S.payer) S.payer = p.id; X.buzz();
+  ROOM ? (sendOp({ op: "join", person: p }), commit()) : commit(); render();
+}
+$("recent").onclick = e => { const b = e.target.closest("[data-friend]"); if (!b) return; clearSample(); addPerson(b.dataset.friend); };
 $("people").onclick = e => {
   const d = e.target.closest("[data-del]"); if (!d) return; const id = d.dataset.del;
   S.people = S.people.filter(p => p.id !== id); S.items.forEach(i => i.who = i.who.filter(w => w !== id));
@@ -211,7 +235,7 @@ $("items").onclick = e => {
   const row = e.target.closest(".item"); if (!row) return; const it = S.items.find(i => i.id === row.dataset.id); if (!it) return;
   if (e.target.closest("[data-rm]")) { S.items = S.items.filter(i => i !== it); commit({ op: "set" }); renderItems(); renderResult(); return; }
   const tg = e.target.closest("[data-tog]");
-  if (tg) { const id = tg.dataset.tog; it.who = it.who.includes(id) ? it.who.filter(w => w !== id) : [...it.who, id]; S.isSample = false; $("sampleNote").hidden = true; commit({ op: "toggle", item: it.id, person: id }); tg.classList.toggle("on"); row.classList.toggle("mine", !!ME && it.who.includes(ME)); renderResult(); }
+  if (tg) { const id = tg.dataset.tog; it.who = it.who.includes(id) ? it.who.filter(w => w !== id) : [...it.who, id]; S.isSample = false; $("sampleNote").hidden = true; commit({ op: "toggle", item: it.id, person: id }); X.buzz(); tg.classList.toggle("on"); row.classList.toggle("mine", !!ME && it.who.includes(ME)); renderResult(); }
 };
 $("items").oninput = e => { const f = e.target.dataset.f; if (!f) return; const it = S.items.find(i => i.id === e.target.closest(".item").dataset.id); it[f] = f === "name" ? e.target.value.slice(0, 60) : Math.max(0, parseFloat(e.target.value) || 0); commit({ op: "set" }); renderResult(); };
 $("addItem").onclick = () => { clearSample(); S.items.push({ id: nid(), name: "", price: 0, qty: 1, who: [] }); commit({ op: "set" }); render(); const ins = $("items").querySelectorAll('[data-f="name"]'); ins[ins.length - 1]?.focus(); };
@@ -235,7 +259,7 @@ $("file").onchange = async e => {
   const f = e.target.files[0]; if (!f) return; const st = $("status");
   try {
     const txt = await ocr(f, s => st.textContent = s === "load" ? t("ocrLoad") : t("ocrRun"));
-    if (!addParsed(parseReceipt(txt, nid))) { $("pasteBox").hidden = false; $("pasteTxt").value = txt; }
+    if (!addParsed(parseReceipt(txt, nid))) { $("pasteBox").hidden = false; $("pasteTxt").value = txt; } else flag("scanned");
   } catch (err) { st.textContent = t("ocrFail"); $("pasteBox").hidden = false; }
   e.target.value = "";
 };
@@ -305,11 +329,17 @@ function openWho(force) {
   d.showModal();
 }
 function roomSelf() { const before = JSON.stringify(S.pay); applyProfile(); if (JSON.stringify(S.pay) !== before) commit({ op: "set" }); }
-$("whoList").onclick = e => { const b = e.target.closest("[data-me]"); if (!b) return; ME = b.dataset.me; ls.set("ss-me-" + ROOM, ME); $("dlgWho").close(); roomSelf(); render(); };
+$("whoList").onclick = e => {
+  const b = e.target.closest("[data-me]"); if (!b) return; ME = b.dataset.me; ls.set("ss-me-" + ROOM, ME); $("dlgWho").close();
+  const me = S.people.find(p => p.id === ME);
+  if (me && PROFILE.name && me.name !== PROFILE.name) { me.name = PROFILE.name; sendOp({ op: "rename", id: ME, name: PROFILE.name }); }
+  roomSelf(); render();
+};
 $("whoForm").onsubmit = e => {
   e.preventDefault(); const n = $("whoName").value.trim(); if (!n) return;
   const p = { id: nid(), name: n.slice(0, 24), c: COL[S.people.length % COL.length] };
-  S.people.push(p); ME = p.id; ls.set("ss-me-" + ROOM, ME); sendOp({ op: "join", person: p }); $("whoName").value = ""; $("dlgWho").close(); render();
+  S.people.push(p); ME = p.id; ls.set("ss-me-" + ROOM, ME); sendOp({ op: "join", person: p });
+  if (!PROFILE.name) { PROFILE.name = p.name; ls.set("ss-profile", PROFILE); } $("whoName").value = ""; $("dlgWho").close(); render();
 };
 // share
 function hashLink() { const { isSample, ...st } = S; return location.origin + location.pathname + "#s" + btoa(unescape(encodeURIComponent(JSON.stringify(st)))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, ""); }
@@ -328,6 +358,7 @@ $("liveBtn").onclick = async () => {
     const res = await fetch("/api/rooms", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ state: st }) });
     if (!res.ok) throw new Error(res.status);
     const { id } = await res.json();
+    X.setFlag("live");
     ls.set("ss-me-" + id, S.selfId || S.payer || S.people[0]?.id || null);
     location.href = location.pathname + "?r=" + id + "&new=1";
   } catch (e) { toast(t("liveFail")); b.disabled = false; b.textContent = t("live"); }
@@ -356,11 +387,14 @@ $("storyBtn").onclick = async () => {
   x.fillStyle = "#fff"; x.font = "600 38px Archivo, sans-serif"; x.fillText(t("totalL"), L + 90, y + 20);
   x.font = "700 72px 'JetBrains Mono', monospace"; x.fillText(money(r.total), L + 90, y + 110);
   x.fillStyle = "#3d3500"; x.font = "600 38px Archivo, sans-serif"; x.textAlign = "center"; x.fillText(location.host || "splitsnap", W / 2, H - 120);
+  await shareCanvas(c); flag("story");
+};
+async function shareCanvas(c) {
   const blob = await new Promise(res => c.toBlob(res, "image/png"));
   const file = new File([blob], "splitsnap.png", { type: "image/png" });
   if (navigator.canShare && navigator.canShare({ files: [file] })) { navigator.share({ files: [file] }).catch(() => { }); return; }
   const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = "splitsnap.png"; document.body.appendChild(a); a.click(); a.remove();
-};
+}
 // roulette
 $("rouletteBtn").onclick = () => { $("wheel").textContent = "?"; $("dlgRoulette").showModal(); };
 $("spinBtn").onclick = () => {
@@ -370,7 +404,7 @@ $("spinBtn").onclick = () => {
   const tick = () => {
     const p = S.people[i % n]; $("wheel").textContent = p.name; $("wheel").style.color = p.c;
     if (i < steps) { i++; d *= 1.09; setTimeout(tick, d); }
-    else { toast(t("rouletteWin", p.name)); b.disabled = false; }
+    else { toast(t("rouletteWin", p.name)); X.buzz(50); b.disabled = false; flag("roulette"); }
   };
   tick();
 };
@@ -380,18 +414,64 @@ window.addEventListener("beforeinstallprompt", e => { e.preventDefault(); deferr
 $("installBtn").onclick = async () => { if (!deferred) return; deferred.prompt(); await deferred.userChoice.catch(() => { }); deferred = null; $("installBtn").hidden = true; };
 if ("serviceWorker" in navigator && location.protocol === "https:") navigator.serviceWorker.register("sw.js").catch(() => { });
 
+// split equally / remind
+$("splitEqual").onclick = () => { S.items.forEach(i => i.who = []); X.buzz(); ROOM ? sendOp({ op: "splitEqual" }) : commit(); render(); };
+$("remindBtn").onclick = () => {
+  const r = compute(), pr = payer(), pay = S.pay || {}; if (!pr) return;
+  const un = debtors(r).filter(p => S.paid[p.id] !== "ok");
+  if (!un.length) return toast(t("nobodyOwes"));
+  const lines = [`🔔 ${t("remindHead")}`, ...un.map(p => `• ${p.name}: ${money(r.per[p.id].total)}`), "", t("payTo", pr.name)];
+  if (pay.card) lines.push(`${t("copyCard")}: ${P.fmtCard(pay.card)}`); if (pay.iban) lines.push(`IBAN: ${P.fmtIban(pay.iban)}`);
+  lines.push("", ROOM ? roomUrl() : hashLink()); copy(lines.join("\n"));
+};
+// onboarding
+function openHello() { $("helloName").value = PROFILE.name || ""; $("dlgHello").showModal(); }
+$("helloForm").onsubmit = e => {
+  e.preventDefault(); const n = $("helloName").value.trim(); if (!n) return;
+  PROFILE.name = n.slice(0, 24); ls.set("ss-profile", PROFILE); ls.set("ss-hello", 1); $("dlgHello").close();
+  if (S.isSample) clearSample(); else applyProfile(); commit(); render(); X.buzz(30);
+};
+$("helloSkip").onclick = () => { ls.set("ss-hello", 1); $("dlgHello").close(); };
+$("helloPay").onclick = () => { const n = $("helloName").value.trim(); if (n) { PROFILE.name = n.slice(0, 24); ls.set("ss-profile", PROFILE); } ls.set("ss-hello", 1); $("dlgHello").close(); $("setBtn").click(); };
+// achievements & stats
+$("achBtn").onclick = () => {
+  const st = X.stats(), got = X.unlocked(), a = T[LANG].ach || T.en.ach;
+  const tot = Object.entries(st.byCur).map(([c, v]) => { try { return new Intl.NumberFormat(LANG === "uk" ? "uk-UA" : undefined, { style: "currency", currency: c, maximumFractionDigits: 0 }).format(v); } catch (e) { return Math.round(v) + " " + c; } }).join(" · ") || "—";
+  $("achStats").innerHTML = `<div><b>${st.bills}</b><span>${t("stBills")}</span></div><div><b>${st.people}</b><span>${t("stPeople")}</span></div><div><b>${st.items}</b><span>${t("stItems")}</span></div><div style="grid-column:1/-1"><span>${t("stTotal")}</span><b style="font-size:18px">${esc(tot)}</b></div>`;
+  $("achTop").innerHTML = st.top.length ? `<p class="hint" style="margin:0">${t("stTop")}: ${st.top.map(([n, c]) => `<b style="color:var(--ink)">${esc(n)}</b> ${t("times", c)}`).join(", ")}</p>` : "";
+  $("achGrid").innerHTML = X.ACH.map(x => `<div class="medal${got[x.id] ? "" : " off"}">${X.medal(x, !!got[x.id])}<b>${esc(a[x.id][0])}</b>${esc(a[x.id][1])}</div>`).join("");
+  const H = X.history().slice(0, 15), df = new Intl.DateTimeFormat(LANG === "uk" ? "uk-UA" : undefined, { day: "numeric", month: "short" });
+  $("achHist").innerHTML = H.length ? H.map(b => { let m; try { m = new Intl.NumberFormat(LANG === "uk" ? "uk-UA" : undefined, { style: "currency", currency: b.cur }).format(b.total); } catch (e) { m = b.total + " " + b.cur; }
+    return `<div class="h"><span><b>${esc(df.format(b.ts))} · ${esc(m)}</b><small>${esc(b.names.join(", ").slice(0, 70))}</small></span>${b.snap && !ROOM ? `<button class="sm" data-hist="${esc(b.bid)}">${t("open")}</button>` : b.room ? `<a class="btn sm" href="?r=${esc(b.room)}">${t("open")}</a>` : ""}</div>`; }).join("") : `<p class="hint">${t("histEmpty")}</p>`;
+  $("dlgAch").showModal();
+};
+$("achHist").onclick = e => { const b = e.target.closest("[data-hist]"); if (!b) return; const h = X.history().find(x => x.bid === b.dataset.hist); if (!h || !h.snap) return; S = fix(h.snap); fromLink = false; commit(); render(); $("dlgAch").close(); };
+$("yearBtn").onclick = async () => {
+  const y = new Date().getFullYear(), st = X.stats(y), got = Object.keys(X.unlocked()).length;
+  const W = 1080, H = 1920, c = document.createElement("canvas"); c.width = W; c.height = H; const x = c.getContext("2d"); await document.fonts.ready;
+  x.fillStyle = "#111"; x.fillRect(0, 0, W, H);
+  x.fillStyle = "#ffd400"; x.font = "800 64px Archivo, sans-serif"; x.fillText("SplitSnap " + y, 100, 200);
+  x.fillStyle = "#fff"; x.font = "800 96px Archivo, sans-serif"; const title = t("myYear"); x.fillText(title.length > 18 ? title.slice(0, 18) : title, 100, 330);
+  const rows = [[st.bills, t("stBills")], [st.people, t("stPeople")], [st.items, t("stItems")], [got + "/" + X.ACH.length, t("achBtn")]];
+  let yy = 560; for (const [v, l] of rows) { x.fillStyle = "#ffd400"; x.font = "700 150px 'JetBrains Mono', monospace"; x.fillText(String(v), 100, yy); x.fillStyle = "#cfc8b0"; x.font = "600 44px Archivo, sans-serif"; x.fillText(l, 100, yy + 64); yy += 290; }
+  if (st.top.length) { x.fillStyle = "#e6007e"; x.font = "700 44px Archivo, sans-serif"; x.fillText(t("stTop") + ":", 100, yy); x.fillStyle = "#fff"; x.font = "800 56px Archivo, sans-serif"; x.fillText(st.top.map(r => r[0]).join(", ").slice(0, 30), 100, yy + 80); }
+  x.fillStyle = "#cfc8b0"; x.font = "600 38px Archivo, sans-serif"; x.textAlign = "center"; x.fillText(location.host || "splitsnap", W / 2, H - 100);
+  await shareCanvas(c); flag("story");
+};
+
 // ---------- boot ----------
 async function boot() {
   document.body.classList.toggle("room", !!ROOM);
   if (ROOM) {
     S = emptyBill("USD"); render(); roomBar(false);
     try { const res = await fetch("/api/rooms/" + ROOM); if (!res.ok) throw 0; S = fix((await res.json()).state); } catch (e) { banner(t("roomErr")); }
-    SERVER = true; render(); connect();
+    SERVER = true; render(); renderAchCount(); connect();
     if (params.get("new")) { history.replaceState(null, "", location.pathname + "?r=" + ROOM); showRoomQr(); }
     else if (!ME || !S.people.some(p => p.id === ME)) openWho();
     return;
   }
-  loadLocal(); if (!fromLink) applyProfile(); render();
+  loadLocal(); if (!fromLink) applyProfile(); render(); renderAchCount();
+  if (!PROFILE.name && !ls.get("ss-hello", 0) && !fromLink) openHello();
   try { const res = await fetch("/api/health", { cache: "no-store" }); SERVER = res.ok && (await res.json()).ok === true; } catch (e) { SERVER = false; }
   renderStatic();
 }

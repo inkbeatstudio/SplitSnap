@@ -25,6 +25,7 @@
     </div>
     <div class="top">
       <button id="installBtn" class="sm" hidden data-t="install"></button>
+      <button id="achBtn" class="sm">★ <span data-t="achBtn"></span> <span id="achCount" class="mono"></span></button>
       <button id="setBtn" class="sm" aria-label="Settings">⚙ <span data-t="settings"></span></button>
       <select id="lang" aria-label="Language"></select>
       <select id="cur" aria-label="Currency"></select>
@@ -54,11 +55,12 @@
         <h2><b>2</b><span data-t="peopleH"></span></h2>
         <form class="row" id="pForm"><input id="pName" maxlength="24" autocomplete="off" data-tp="pPh"><button class="pri" data-t="add"></button></form>
         <div class="chips" id="people" style="margin-top:10px"></div>
+        <div class="chips recent" id="recent"></div>
       </section>
       <section class="sec">
         <h2><b>3</b><span data-t="itemsH"></span></h2>
         <div id="items"></div>
-        <div class="row" style="margin-top:10px"><button id="addItem" data-t="addItem"></button><span class="sample" id="sampleNote" data-t="sample"></span></div>
+        <div class="row" style="margin-top:10px"><button id="addItem" data-t="addItem"></button><button id="splitEqual" class="sm" data-t="splitEqual"></button><span class="sample" id="sampleNote" data-t="sample"></span></div>
         <p class="hint" data-t="hintAll"></p>
       </section>
       <section class="sec">
@@ -98,6 +100,7 @@
       <div class="share">
         <button class="acc" id="liveBtn" hidden data-t="live"></button>
         <p class="hint" id="liveHint" hidden data-t="liveHint" style="margin:-2px 0 4px"></p>
+        <button id="remindBtn" hidden data-t="remind"></button>
         <div class="two"><button id="copyLink" data-t="copyLink"></button><button id="copyText" data-t="copyText"></button></div>
         <div class="two"><button id="storyBtn" data-t="story"></button><button id="rouletteBtn" data-t="roulette"></button></div>
       </div>
@@ -109,6 +112,15 @@
 <dialog id="dlgQr"><h3 id="qrTitle"></h3><p id="qrSub"></p><div class="qr" id="qrBox"></div><div class="row" id="qrActions"></div><form method="dialog" style="margin-top:10px"><button style="width:100%" data-t="close"></button></form></dialog>
 <dialog id="dlgWho"><h3 data-t="who"></h3><p data-t="whoHint"></p><div class="list" id="whoList"></div><form class="row" id="whoForm"><input id="whoName" maxlength="24" data-tp="pPh" autocomplete="given-name"><button class="pri" data-t="join"></button></form></dialog>
 <dialog id="dlgRoulette"><h3 data-t="roulette"></h3><div class="wheel" id="wheel">?</div><div class="row"><button class="acc" id="spinBtn" data-t="spin" style="flex:1"></button><form method="dialog"><button data-t="close"></button></form></div></dialog>
+<dialog id="dlgHello"><h3 data-t="hello"></h3><p data-t="helloHint"></p>
+<form id="helloForm" class="row"><input id="helloName" maxlength="24" autocomplete="given-name" data-tp="pPh" required><button class="pri" data-t="start"></button></form>
+<div class="row" style="margin-top:12px;justify-content:space-between"><button class="ghost sm" id="helloPay" data-t="addPayNow"></button><button class="ghost sm" id="helloSkip" data-t="skip"></button></div></dialog>
+<dialog id="dlgAch" class="wide"><h3 data-t="achH"></h3>
+<div class="stats" id="achStats"></div>
+<div id="achTop"></div>
+<div class="medals" id="achGrid"></div>
+<h4 data-t="histH"></h4><div class="hist" id="achHist"></div>
+<div class="row" style="margin-top:14px"><button class="acc" id="yearBtn" data-t="yearCard" style="flex:1"></button><form method="dialog"><button data-t="close"></button></form></div></dialog>
 <dialog id="dlgSet"><h3 data-t="setH"></h3><p data-t="setHint"></p>
 <form class="form" id="setForm" style="margin-top:0">
   <label class="f full"><span data-t="myName"></span><input name="me" maxlength="24" autocomplete="given-name"></label>
